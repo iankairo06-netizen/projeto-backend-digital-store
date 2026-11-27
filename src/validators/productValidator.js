@@ -57,15 +57,38 @@ const optionFilterSchema = z
     ),
   );
 
+/**
+ * A query string chega como { "option[45]": "GG,PP", "option[Tamanho]": "40" }.
+ * Aqui juntamos essas chaves em um único objeto: { option: { "45": "GG,PP", "Tamanho": "40" } }.
+ * (Fazemos isso manualmente porque parsers como o "qs" transformam option[5]
+ * em array quando a chave é um número pequeno.)
+ */
+function groupOptionParams(query) {
+  if (!query || typeof query !== 'object') return query;
+
+  const result = {};
+  const option = {};
+  for (const [key, value] of Object.entries(query)) {
+    const match = key.match(/^option\[(.+)\]$/);
+    if (match) option[match[1]] = value;
+    else result[key] = value;
+  }
+  if (Object.keys(option).length) result.option = option;
+  return result;
+}
+
 const searchProductSchema = z
-  .object({
-    ...paginationSchema,
-    fields: fieldsSchema(PRODUCT_FIELDS),
-    match: z.string().trim().min(1).optional(),
-    category_ids: idListSchema.optional(),
-    'price-range': priceRangeSchema.optional(),
-    option: optionFilterSchema.optional(),
-  })
+  .preprocess(
+    groupOptionParams,
+    z.object({
+      ...paginationSchema,
+      fields: fieldsSchema(PRODUCT_FIELDS),
+      match: z.string().trim().min(1).optional(),
+      category_ids: idListSchema.optional(),
+      'price-range': priceRangeSchema.optional(),
+      option: optionFilterSchema.optional(),
+    }),
+  )
   // renomeia para nomes mais fáceis de usar no service
   .transform(({ 'price-range': priceRange, category_ids: categoryIds, option, ...rest }) => ({
     ...rest,

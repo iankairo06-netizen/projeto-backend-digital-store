@@ -13,8 +13,9 @@ const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 
-// "extended" entende query strings aninhadas, como option[45]=GG,PP
-app.set('query parser', 'extended');
+// Query strings no modo "simple" (padrão do Express 5): option[45]=GG,PP chega como
+// a chave "option[45]" e é tratada no productValidator.
+app.set('query parser', 'simple');
 // Não revela que o servidor usa Express (detalhe de segurança)
 app.disable('x-powered-by');
 
