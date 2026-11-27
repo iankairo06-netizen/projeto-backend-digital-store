@@ -31,6 +31,11 @@ function check(description, condition, extra = '') {
 async function main() {
   console.log(`Testando ${BASE_URL}\n`);
 
+  // Documentação
+  const docs = await fetch(`${BASE_URL}/docs/`);
+  const docsHtml = await docs.text();
+  check('abre a documentação Swagger em /docs', docs.status === 200 && docsHtml.includes('swagger-ui'));
+
   // Seeds
   const categories = await call('GET', '/v1/category/search?limit=-1');
   check('lista as categorias dos seeders', categories.status === 200 && categories.body.total >= 7);
