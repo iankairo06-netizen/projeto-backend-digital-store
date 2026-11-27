@@ -1,0 +1,73 @@
+# Integração contínua: a cada push o GitHub roda os testes automaticamente.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # 1) Testes automatizados (Jest) com SQLite em memória
+  tests-sqlite:
+    name: Testes (SQLite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+
+  # 2) Os mesmos testes + migrations, seeders e teste de ponta a ponta no MySQL
+  tests-mysql:
+    name: Testes, migrations e smoke test (MySQL)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: digital_store
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: digital_store
+      JWT_SECRET: segredo-do-ci
+      APP_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+
+      - name: Jest no MySQL
+        run: |
+          mysql -h 127.0.0.1 -uroot -proot -e "CREATE DATABASE IF NOT EXISTS digital_store_test"
+          DB_DIALECT=mysql DB_NAME=digital_store_test npm test
+
+      - name: Migrations e seeders
+        run: |
+          npm run db:migrate
+          npm run db:seed
+
+      - name: Desfazer e refazer migrations (testa os down)
+        run: |
+          npm run db:migrate:undo
+          npm run db:migrate
+          npm run db:seed
+
+      - name: Subir a API e rodar o smoke test
+        run: |
+          npm start > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -s http://localhost:3000/ > /dev/null && break; sleep 1; done
+          node scripts/smoke-test.js http://localhost:3000 || (cat server.log; exit 1)

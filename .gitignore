@@ -1,0 +1,13 @@
+node_modules/
+coverage/
+
+# Variáveis de ambiente (senhas e segredos)
+.env
+
+# Imagens enviadas pela API (as de exemplo em public/media/seed continuam no Git)
+public/media/products/
+
+# Sistema / editor
+.DS_Store
+.idea/
+*.log
